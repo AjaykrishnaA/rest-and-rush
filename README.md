@@ -1,8 +1,9 @@
 # Rest and Rush
 
-A learning game about autonomic pharmacology. Give a drug to a 3D patient, watch each organ respond, and see why.
+A learning game with two chapters: autonomic pharmacology and systemic pathology. Give a drug, or let a disease grow, and watch the 3D patient respond.
 
 - Eight topics: meet the drugs, predict the effect, help the patient, quick quiz
+- Pathology: 43 diseases in eight systems, with drawn slides to read and patients to diagnose
 - Case studies, a free lab and drug cards
 - Every quiz and case-study option makes the body react
 
@@ -34,6 +35,8 @@ Run `node tools/stamp.js` before you commit. It updates the version in `sw.js`, 
 | `react.js` | How the body reacts to each quiz option |
 | `patient.js`, `model/` | The 3D patient |
 | `micro.js` | Close-up drawings |
+| `path.js` | Diseases, signs and how pathology questions are built |
+| `slides.js` | Microscope slides, drawn in code |
 | `game.js` | Screens and game flow |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline play and install |
 | `vendor/` | three.js and the fonts |
@@ -45,4 +48,4 @@ Run `node tools/stamp.js` before you commit. It updates the version in `sw.js`, 
 - 3D engine: three.js, MIT
 - Fonts: Archivo and Figtree, SIL Open Font License
 
-Written from general pharmacology knowledge for exam revision. Not for treating anyone.
+Written from general pharmacology and pathology knowledge for exam revision. Not for treating anyone.

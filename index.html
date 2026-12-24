@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Rest and Rush</title>
-<meta name="claude:search" content="Rest and Rush is an original learning game about autonomic pharmacology. You give drugs to a realistic 3D patient and the camera flies into the eye, heart, bronchi, bowel, bladder or brain to show what each choice does, with microscope and monitor views and bedside numbers. Eight topics have drugs to meet, effects to predict and patients to treat, plus case studies, a free lab, drug cards and a quiz. White and deep teal clinical look; a medical student simulator and revision trainer.">
+<meta name="claude:search" content="Rest and Rush is an original learning game about autonomic pharmacology and systemic pathology. You give drugs to a realistic 3D patient and the camera flies into the eye, heart, bronchi, bowel, bladder or brain to show what each choice does, with microscope and monitor views and bedside numbers. Eight topics have drugs to meet, effects to predict and patients to treat, plus case studies, a free lab and a quiz. In pathology 43 diseases grow on the organs, with drawn slides to read.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -114,6 +114,13 @@ button.drug{text-align:left}.drug .nm{font:750 21px/1.05 Archivo,Figtree,sans-se
 .shake .tono{animation:shake .12s 4}.hop .tono{animation:hop .45s 2}.pop{animation:up .3s}.ecg{animation:run var(--ec,2s) linear infinite}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero>div{order:2;padding-block:20px 28px}.hero>.scene{height:min(42vh,340px);overflow:hidden}
 .stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start}.left .scene{flex:none;height:min(38vh,330px);min-height:0}#board{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:8px 12px}.g{grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;font-size:13px;line-height:1.2;padding:3px 5px}.g .track{grid-row:2;grid-column:1/3;height:8px}.track i{height:8px}.now,.ghost{width:12px;height:12px!important;margin-left:-6px}#call{font-size:18px;bottom:8px}.panel{padding-top:12px;justify-content:start;gap:11px}.ask{font-size:18px}.opt{padding:9px 13px}.hud{gap:10px}}
+/* pathology */
+.chap{display:flex;gap:4px;padding:4px;border-radius:14px;background:#ffffff1f;flex-wrap:wrap}.chap button{padding:8px 14px;border-radius:11px;font-weight:700;color:#fff}.chap [aria-pressed=true]{background:#fff;color:#14211f}
+.slide{margin:0;max-width:440px;width:100%}.slide img{display:block;width:100%;height:auto;border-radius:14px}.slide figcaption{font-size:14px;font-weight:700;margin-top:5px}.slide figcaption:empty{display:none}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dz{padding-left:15px}.dz.met{background:var(--rest);color:var(--on)}.alts .link{min-height:0;text-align:left;display:block}
+.at{grid-template-columns:repeat(auto-fill,minmax(min(46%,200px),1fr))}.sl{padding:10px}.sl canvas{width:100%;height:auto;aspect-ratio:1;border-radius:12px;background:#f3d9dc;display:block}.sl b{font-size:16px;line-height:1.2;margin-top:5px}.sl span{font-size:14px;line-height:1.35}
+@media(max-width:760px){.ask+.slide{max-width:min(58vw,230px)}}
+@media(min-width:1000px){.opts.two{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <main id="app"></main>
@@ -123,6 +130,8 @@ button.drug{text-align:left}.drug .nm{font:750 21px/1.05 Archivo,Figtree,sans-se
 <script src="why.js"></script>
 <script src="react.js"></script>
 <script src="micro.js"></script>
+<script src="slides.js"></script>
+<script src="path.js"></script>
 <script src="game.js"></script>
 <script type="module">import("./patient.js").then(m=>startPatient(m.makePatient)).catch(e=>{console.warn(e);patientFailed()})</script>
 <script>

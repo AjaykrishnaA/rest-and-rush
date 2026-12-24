@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const pick = (dir, ok) => fs.readdirSync(path.join(root, dir)).filter(ok).sort().map(f => path.posix.join(dir, f));
 const files = [
   'index.html', 'manifest.webmanifest',
-  'data.js', 'body.js', 'why.js', 'react.js', 'micro.js', 'game.js', 'patient.js',
+  'data.js', 'body.js', 'why.js', 'react.js', 'micro.js', 'slides.js', 'path.js', 'game.js', 'patient.js',
   ...pick('model', () => true),
   ...pick('vendor', f => !f.endsWith('.txt')),
   ...pick('icons', f => f.endsWith('.png')),

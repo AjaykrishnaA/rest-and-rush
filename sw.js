@@ -1,6 +1,6 @@
 // Offline play: on the first visit every file is saved on the device, then served from there.
 // VERSION and FILES are written by tools/stamp.js. Run it after changing any file, or players keep the old copy.
-const VERSION = 'bed7468bdd';
+const VERSION = '9eb32cbda2';
 const FILES = [
   "./",
   "index.html",
@@ -10,6 +10,8 @@ const FILES = [
   "why.js",
   "react.js",
   "micro.js",
+  "slides.js",
+  "path.js",
   "game.js",
   "patient.js",
   "model/brows.png",

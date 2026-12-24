@@ -42,7 +42,9 @@ const isDrug=n=>AG[n][0]>1;
 /* ---------- the 3D patient, the camera and the microscope ---------- */
 const SCENE=()=>`<div class="view" role="img" aria-label="The patient"></div><div id="load" hidden></div><canvas id="mic" width="10" height="10" hidden aria-hidden="true"></canvas><div id="call" role="status" hidden></div>`;
 let P3=null,P3bad=false,P3load=0,cur={},MI=null,tid=0,spot='all';
-const mount=()=>{const v=$('.view');if(!v)return;if(P3){P3.mount(v);P3.set(cur,1);P3.look('all',1);spot='all';$('#load').hidden=true}else{const l=$('#load');l.hidden=false;l.textContent=P3bad?'The 3D body cannot run on this device. The microscope views still work.':P3load?`Loading the patient, ${(P3load/1e6).toFixed(1)} of 3 MB`:'Loading the patient'}};
+let seen=null; // a disease being shown before the 3D body has finished loading
+const show=(k,ms)=>{const d=DIS[k];spot='d:'+k;P3?.look(d.o,ms||(calm?1:1000));P3?.lesion(d.L,calm||ms?1:1700)};
+const mount=()=>{const v=$('.view');if(!v)return;if(P3){P3.mount(v);P3.set(cur,1);if(seen)show(seen,1);else P3.look('all',1);if(!seen)spot='all';$('#load').hidden=true}else{const l=$('#load');l.hidden=false;l.textContent=P3bad?'The 3D body cannot run on this device. The microscope views still work.':P3load?`Loading the patient, ${(P3load/1e6).toFixed(1)} of 3 MB`:'Loading the patient'}};
 window.startPatient=async make=>{try{P3=await make($('.view')||document.createElement('div'),'',n=>{P3load=n;if(!P3&&$('#load'))mount()})}catch(e){console.warn(e);P3bad=true}mount()};
 window.patientFailed=()=>{P3bad=true;mount()};
 const word=(o,v)=>Math.abs(v)<=.5?'Normal':ORG[o][v<0?1:2];
@@ -50,9 +52,9 @@ function body(to,ms=1100){cur={...to};P3?.set(cur,calm?1:ms);$('.view')?.setAttr
 const call=(h,low)=>{const c=$('#call');if(c){c.classList.toggle('low',!!low);c.innerHTML=h||'';c.hidden=!h}};
 const change=(o,a,b)=>`${MEAS[o][0]} <i>${reading(o,a)}</i> to <i>${reading(o,b)}</i>`;
 // fly to an organ, then open the microscope and play the change from a to b
-function zoom(o,a,b,label){if(spot!==o){spot=o;P3?.look(o,calm?1:1000)}const m=$('#mic');if(m){m.hidden=true;MI={o,a,b,t0:performance.now()+(calm||P3bad?0:620)}}call(`<b>${label||(b>a?ORG[o][4]:b<a?ORG[o][3]:'No real change')}</b><span>${a===b?MEAS[o][0]+' stays at <i>'+reading(o,b)+'</i>':change(o,a,b)}</span>`)}
+function zoom(o,a,b,label){if(spot!==o){spot=o;P3?.look(LOOK[o]||o,calm?1:1000)}const m=$('#mic');MI=null;if(m)m.hidden=true;if(m&&micro.has(o)){MI={o,a,b,t0:performance.now()+(calm||P3bad?0:620)}}call(`<b>${label||(b>a?ORG[o][4]:b<a?ORG[o][3]:'No real change')}</b><span>${a===b?MEAS[o][0]+' stays at <i>'+reading(o,b)+'</i>':change(o,a,b)}</span>`)}
 function unzoom(msg){MI=null;const m=$('#mic');if(m)m.hidden=true;if(spot!=='all'){spot='all';P3?.look('all',calm?1:900)}call(msg?`<b>${msg}</b>`:'',1)}
-{const loop=now=>{requestAnimationFrame(loop);const m=$('#mic');if(!MI||!m||now<MI.t0||document.hidden)return;m.hidden=false;const w=m.clientWidth,d=Math.min(2,devicePixelRatio||1);if(!w)return;if(m.width!==Math.round(w*d))m.width=m.height=Math.round(w*d);const c=m.getContext('2d'),lg=w<200?196:280,k=m.width/lg,f=calm?1:Math.max(0,Math.min(1,(now-MI.t0-450)/1500)),e=f*f*(3-2*f);c.setTransform(k,0,0,k,0,0);micro(c,lg,lg,now/1000,MI.o,MI.a+(MI.b-MI.a)*e)};requestAnimationFrame(loop)}
+{const loop=now=>{requestAnimationFrame(loop);const m=$('#mic');if(!MI||!m||now<MI.t0||document.hidden)return;m.hidden=false;const w=m.clientWidth,d=Math.min(2,devicePixelRatio||1);if(!w)return;if(m.width!==Math.round(w*d))m.width=m.height=Math.round(w*d);const c=m.getContext('2d'),lg=w<200?196:280,k=m.width/lg,f=calm?1:Math.max(0,Math.min(1,(now-MI.t0-450)/1500)),e=f*f*(3-2*f);if(MI.sl){c.setTransform(1,0,0,1,0,0);slides.draw(c,m.width,MI.sl,MI.a+(MI.b-MI.a)*e);return}c.setTransform(k,0,0,k,0,0);micro(c,lg,lg,now/1000,MI.o,MI.a+(MI.b-MI.a)*e)};requestAnimationFrame(loop)}
 // visit every organ a dose touches, one after the other; any new choice ends the tour
 let Z=null;
 async function tour(fx,was,final,msg,note){const id=++tid,tk=token;Z={fx,was,st:add(was,fx)};if(calm||!fx.length){body(final);unzoom(msg);return}let st={...was};
@@ -96,7 +98,7 @@ const fxList=fx=>`<ul class="fx">${fx.map((e,i)=>`<li><button data-a="look" data
 /* ---------- shell ---------- */
 let at={v:'home'},R=null,token=0;
 const TOP=(back,label='Home')=>`<claude-header>${back?`<button class="alt" data-a="${back}">${label}</button><b></b>`:'<b>Rest and Rush</b>'}<button class="alt" data-a="sound" aria-pressed="${opts.sound}">Sound ${opts.sound?'on':'off'}</button>${R?`<button class="alt" data-a="timer" aria-pressed="${opts.timer}">Timer ${opts.timer?'on':'off'}</button>`:''}</claude-header>`;
-function lab(back,label,st={}){stop();token++;app.innerHTML=`<div class="play">${TOP(back,label)}<div id="hud"></div><div class="stage"><div class="left"><div class="scene">${SCENE()}</div><div id="board"></div></div><div class="panel" id="panel"></div></div></div>`;cur={...st};tid++;MI=null;mount();scrollTo(0,0);return token}
+function lab(back,label,st={}){stop();token++;app.innerHTML=`<div class="play">${TOP(back,label)}<div id="hud"></div><div class="stage"><div class="left"><div class="scene">${SCENE()}</div><div id="board"></div></div><div class="panel" id="panel"></div></div></div>`;cur={...st};tid++;MI=null;P3?.lesion(null);mount();scrollTo(0,0);return token}
 const panel=h=>{const p=$('#panel');p.innerHTML=h;p.scrollTop=0;if(innerWidth<=760&&scrollY>60)scrollTo(0,0)};
 const focus=s=>$(s)?.focus({preventScroll:true});
 
@@ -104,9 +106,10 @@ const focus=s=>$(s)?.focus({preventScroll:true});
 const agents=t=>Object.keys(AG).filter(n=>AG[n][0]===t),cases=t=>CASES.filter(c=>c.t===t);
 const pct=t=>{const a=agents(t),c=cases(t);return Math.round(100*(a.filter(n=>S.learn['m:'+n]).length+c.filter(x=>S.learn['c:'+x.n]).length+(S.learn['p:'+t]?2:0))/(a.length+c.length+2))};
 const met=()=>Object.keys(AG).filter(n=>isDrug(n)&&S.learn['m:'+n]).length;
-function home(){at={v:'home'};R=null;stop();token++;
-  const nx=TOPICS.findIndex((_,t)=>pct(t)<100),wk=Object.keys(S.weak).length,drugs=Object.keys(AG).filter(isDrug).length;
-  app.innerHTML=TOP()+`<section class="hero"><div><h1>Rest and Rush</h1><p>Give a drug and follow it: the receptor, the second messenger, the organ, the sign at the bedside. Then use it on a patient.</p><div class="row"><button class="big" data-a="topic" data-t="${Math.max(0,nx)}">${S.t?'Keep learning':'Start learning'}</button><button class="alt" data-a="free">Free lab</button></div></div><div class="scene">${SCENE()}</div></section>
+const CH=()=>`<div class="chap" role="group" aria-label="Chapter"><button data-a="chap" data-c="" aria-pressed="${opts.ch!=='path'}">Pharmacology</button><button data-a="chap" data-c="path" aria-pressed="${opts.ch==='path'}">Systemic pathology</button></div>`;
+function home(){at={v:'home'};R=null;stop();token++;seen=null;P3?.lesion(null);if(opts.ch==='path')return pathHome();
+  const nx=TOPICS.findIndex((_,t)=>pct(t)<100),wk=weakIds().length,drugs=Object.keys(AG).filter(isDrug).length;
+  app.innerHTML=TOP()+`<section class="hero"><div>${CH()}<h1>Rest and Rush</h1><p>Give a drug and follow it: the receptor, the second messenger, the organ, the sign at the bedside. Then use it on a patient.</p><div class="row"><button class="big" data-a="topic" data-t="${Math.max(0,nx)}">${S.t?'Keep learning':'Start learning'}</button><button class="alt" data-a="free">Free lab</button></div></div><div class="scene">${SCENE()}</div></section>
 <section class="stats"><div><span class="num">${met()} of ${drugs}</span>Drugs met</div><div><span class="num">${CASES.filter(c=>S.learn['c:'+c.n]).length} of ${CASES.length}</span>Patients helped</div><div><span class="num">${nx<0?'All done':TOPICS[nx].n}</span>${nx<0?'Every topic explored':'Next topic'}</div></section>
 <section class="wards"><h2>Topics</h2><div class="grid">${TOPICS.map((w,t)=>`<button class="ward" data-a="topic" data-t="${t}"><h3>${w.n}</h3><span>${w.s}</span><span class="meter"><i style="width:${pct(t)}%"></i></span><span>${pct(t)}% explored</span></button>`).join('')}
 <button class="ward" data-a="studies"><h3>Case studies</h3><span>Six emergencies, one decision at a time</span><span class="meter"><i style="width:${BOSS.filter((_,i)=>S.learn['b:'+i]).length/6*100}%"></i></span><span>${BOSS.filter((_,i)=>S.learn['b:'+i]).length} of 6 finished</span></button></div>
@@ -200,31 +203,33 @@ async function dose(n){const tk=token;scrollTo({top:0,behavior:calm?'auto':'smoo
 function shelf(){at={v:'shelf'};R=null;stop();token++;app.innerHTML=TOP('home')+`<div class="shelf"><h2>Drug shelf</h2><p>A vial fills once you have met the drug. Tap one to watch it work.</p>${TOPICS.map((w,t)=>{const d=agents(t).filter(isDrug);return d.length?`<section><h3>${w.n}</h3><div class="grid">${d.map(n=>`<button class="drug" data-a="open" data-n="${n}">${vial(COL[t],S.learn['m:'+n]?1:.12)}<b class="nm">${n}</b><span>${DRUGS[n][0]}</span><span><b>For</b> ${DRUGS[n][1]}</span><span><b>Watch</b> ${DRUGS[n][2]}</span></button>`).join('')}</div></section>`:''}).join('')}</div>`;scrollTo(0,0)}
 
 /* ---------- quiz ---------- */
-const getQ=id=>{const [a,b]=id.split('-');return a[0]==='b'?BOSS[+a.slice(1)].a[+b]:WARDS[+a].q[+b]};
+const getQ=id=>{if(id.startsWith('p_'))return pathQ(id);const [a,b]=id.split('-');return a[0]==='b'?BOSS[+a.slice(1)].a[+b]:WARDS[+a].q[+b]};
 const CHOL=[0,4,9,11,12,13,15],ALPHA=[0,1,2,3,14,15,19];
 const topicOf=(w,j)=>w===0?(CHOL.includes(j)?1:0):w<5?w+1:ALPHA.includes(j)?6:7;
 const pool=t=>{const ids=WARDS.flatMap((x,w)=>x.q.map((_,j)=>t==null||topicOf(w,j)===t?w+'-'+j:'').filter(Boolean)),s=shuf(ids);return [...s.filter(i=>S.weak[i]),...s.filter(i=>!S.weak[i]&&!S.seen[i]),...s.filter(i=>!S.weak[i]&&S.seen[i])]};
-function begin(m){const tp=/^t\d$/.test(m)?+m[1]:null,weak=shuf(Object.keys(S.weak).filter(i=>{try{return !!getQ(i)}catch(e){return false}})),p=pool(tp),q=m==='weak'?weak:tp!=null?shuf(p.slice(0,10)):shuf(p.slice(0,24));
+const weakIds=()=>Object.keys(S.weak).filter(i=>i.startsWith('p_')===(opts.ch==='path')).filter(i=>{try{return !!getQ(i)}catch(e){return false}});
+const poolP=sy=>{const ids=Object.keys(DIS).filter(k=>sy==null||DIS[k].s===sy).flatMap(k=>Object.keys(ASK).map(f=>'p_'+k+'_'+f)),s=shuf(ids);return[...s.filter(i=>S.weak[i]),...s.filter(i=>!S.weak[i]&&!S.seen[i]),...s.filter(i=>!S.weak[i]&&S.seen[i])]};
+function begin(m){const tp=/^t\d$/.test(m)?+m[1]:null,sy=/^s\d$/.test(m)?+m[1]:null,path=sy!=null||(opts.ch==='path'&&tp==null),weak=shuf(weakIds()),p=path?poolP(sy):pool(tp),q=m==='weak'?weak:tp!=null||sy!=null?shuf(p.slice(0,10)):shuf(p.slice(0,24));
   if(!q.length)return home();
-  R={m,tp,q,len:q.length,n:0,hearts:4,max:4,soft:m!=='endless',score:0,streak:0,top:0,rush:0,time:1,mult:1,dbl:0,fifty:1,shield:0,miss:[],ok:0,no:0,perkAt:0,bossAt:0,phase:'',cur:null};at={v:'quiz',t:tp??undefined};sfx.rush();next()}
+  R={m,tp,sy,path,q,len:q.length,n:0,hearts:4,max:4,soft:m!=='endless',score:0,streak:0,top:0,rush:0,time:1,mult:1,dbl:0,fifty:1,shield:0,miss:[],ok:0,no:0,perkAt:0,bossAt:0,phase:'',cur:null};at={v:'quiz',t:tp??undefined,s:sy??undefined};sfx.rush();next()}
 function next(){stop();if(R.hearts<=0)return end(false);
   if(R.boss){R.boss.i++;if(R.boss.i<4)return askQ('b'+R.boss.w+'-'+R.boss.i);R.boss=null;R.score+=400}
   if(R.rush>=4){R.rush=0;return blitz()}
   if(!R.soft&&R.n&&R.n%5===0&&R.perkAt!==R.n){R.perkAt=R.n;return perks()}
-  if(!R.soft&&R.n&&R.n%12===0&&R.bossAt!==R.n){R.bossAt=R.n;R.boss={w:rnd(6),i:-1};return bossIntro()}
-  if(!R.q.length){if(R.soft)return end(true);R.q=shuf(pool().slice(0,24))}
+  if(!R.soft&&!R.path&&R.n&&R.n%12===0&&R.bossAt!==R.n){R.bossAt=R.n;R.boss={w:rnd(6),i:-1};return bossIntro()}
+  if(!R.q.length){if(R.soft)return end(true);R.q=shuf((R.path?poolP():pool()).slice(0,24))}
   R.n++;askQ(R.q.shift())}
 function askQ(id){const q=getQ(id),words=(q[0]+q[1]+q[2]).split(/[\s|]+/).length;R.phase='case';R.cur={id,o:shuf([q[1],...q[2].split('|')]),gone:[],pick:null};R.cur.t=R.cur.T=(9+words*.36)*R.time*Math.max(.7,1.15-R.n*.012)*1000;draw(true);tick()}
 const mult=()=>Math.min(5,1+Math.floor(R.streak/3))*R.mult*(R.dbl>0?2:1);
 const hud=()=>`<div class="hud">${R.soft?'':`<span class="hearts" role="img" aria-label="${R.hearts} hearts left">${Array.from({length:R.max},(_,i)=>`<svg viewBox="0 0 24 24" class="${i<R.hearts?'':'off'}"><path d="${heart}" fill="currentColor"/></svg>`).join('')}</span>`}<span class="num" aria-label="Score">${R.score.toLocaleString()}</span>${mult()>1?`<span class="combo">×${+mult().toFixed(1)}</span>`:''}<div class="rush">Rush<div class="meter"><i style="width:${R.rush*25}%"></i></div></div></div>`;
-const signs=()=>{const b=R.boss,q=getQ(R.cur.id);return vec((b?BOSS[b.w].s:q[4]||'').split(' ').map(x=>SIGN[x]).filter(Boolean).join(' '))};
+const signs=()=>{const b=R.boss,q=getQ(R.cur.id);if(R.cur.id.startsWith('p_'))return R.cur.id.endsWith('_v')?vec(DIS[R.cur.id.split('_')[1]].f):{};return vec((b?BOSS[b.w].s:q[4]||'').split(' ').map(x=>SIGN[x]).filter(Boolean).join(' '))};
 function draw(fresh){const c=R.cur,q=getQ(c.id),b=R.boss,done=c.pick!==null,ok=c.pick===q[1],st=signs();
-  if(fresh||!$('#panel')){lab(R.tp!=null?'back':'home',R.tp!=null?'Topic':'Home',st);if(!done)board(st)}else if(!done)unzoom();
+  if(fresh||!$('#panel')){seen=null;lab(R.tp!=null||R.sy!=null?'back':'home',R.tp!=null||R.sy!=null?'Topic':'Home',st);if(!done)board(st)}else if(!done)unzoom();
   $('#hud').innerHTML=hud();
   const ag=done&&Object.keys(AG).find(n=>isDrug(n)&&n===c.pick);
   panel(`${opts.timer?'<div class="timer"><i></i></div>':''}<p class="kind">${b?`${BOSS[b.w].t}, step ${b.i+1} of 4`:R.soft?`Question ${R.n} of ${R.len}`:Object.keys(st).length?'Patient':'Consultant asks'}</p><p class="ask">${q[0]}</p>
-<div class="opts">${c.o.map((o,i)=>`<button class="opt ${done?(o===q[1]?'good':o===c.pick?'bad':'dim'):c.gone.includes(o)?'dim':''}" data-a="pick" data-i="${i}" ${done||c.gone.includes(o)?'disabled':''}>${vial(COL[i])}${o}</button>`).join('')}</div>
-${done?`<div class="why" role="status"><b>${ok?`Right. +${c.pts}`:(c.pick===''?'Time is up. ':'Not this one. ')+'It is '+q[1]+'.'}</b><p>${q[3]}</p>${ag&&!ok&&AG[ag][4]?`<p><b class="pl">${ag}</b> would do this instead: ${parse(AG[ag][4]).map(e=>says(e).toLowerCase()).join(', ')}.</p>`:''}${others(q)}</div><div class="row nav"><button class="go" data-a="next">Next</button>${ok?'<button class="alt" data-a="replay">Watch again</button>':'<button class="alt" data-a="replay">Show the right one</button>'}</div>`:R.fifty>0&&!b?`<button class="link" data-a="fifty">Remove two wrong answers (${R.fifty} left)</button>`:''}`);
+<div class="opts">${c.o.map((o,i)=>`<button class="opt ${done?(o===q[1]?'good':o===c.pick?'bad':'dim'):c.gone.includes(o)?'dim':''}" data-a="pick" data-i="${i}" ${done||c.gone.includes(o)?'disabled':''}>${R.cur.id.startsWith('p_')?'':vial(COL[i])}${o}</button>`).join('')}</div>
+${done?`<div class="why" role="status"><b>${ok?`Right. +${c.pts}`:(c.pick===''?'Time is up. ':'Not this one. ')+'It is '+q[1]+'.'}</b><p>${q[3]}</p>${ag&&!ok&&AG[ag][4]?`<p><b class="pl">${ag}</b> would do this instead: ${parse(AG[ag][4]).map(e=>says(e).toLowerCase()).join(', ')}.</p>`:''}${c.id.startsWith('p_')?othersP(c.id,q):others(q)}</div><div class="row nav"><button class="go" data-a="next">Next</button>${ok?'<button class="alt" data-a="replay">Watch again</button>':'<button class="alt" data-a="replay">Show the right one</button>'}</div>`:R.fifty>0&&!b?`<button class="link" data-a="fifty">Remove two wrong answers (${R.fifty} left)</button>`:''}`);
   if(done)focus('.go');
   timerPaint()}
 function pick(v){const c=R.cur;if(!c||c.pick!==null||R.phase!=='case')return;stop();const q=getQ(c.id),ok=v===q[1],st=signs();c.pick=v;
@@ -234,7 +239,7 @@ function pick(v){const c=R.cur;if(!c||c.pick!==null||R.phase!=='case')return;sto
     if(!R.boss){S.weak[c.id]=1;S.seen[c.id]=(S.seen[c.id]||0)+1;if(!R.soft&&R.miss.filter(i=>i===c.id).length<2)R.q.splice(Math.min(3,R.q.length),0,c.id)}}
   if(R.dbl>0)R.dbl--;save();draw();
   // the body answers too: a right drug heals, a known wrong one shows its own effect
-  if(v)answer(c.id,q,v,st,ok);else{P3?.react(-1);const x=reaction(c.id,q,q[1],st);tour(x.fx,st,st,'',x.note)}}
+  if(c.id.startsWith('p_'))answerP(c.id,q,v||q[1],st,!!v&&ok);else if(v)answer(c.id,q,v,st,ok);else{P3?.react(-1);const x=reaction(c.id,q,q[1],st);tour(x.fx,st,st,'',x.note)}}
 const others=(q,right)=>`<details class="alts" ${''}open><summary>Why not the others</summary><ul class="alts">${q[2].split('|').map(x=>`<li><b>${x}</b> ${optWhy(x)}</li>`).join('')}</ul></details>`;
 let clock,lastT;
 const timerPaint=()=>{const t=$('.timer'),c=R?.cur;if(t&&c){const f=Math.max(0,c.t/c.T);t.firstChild.style.transform=`scaleX(${f})`;t.classList.toggle('low',f<.3)}};
@@ -245,10 +250,10 @@ const PERK=[['Slow drip','A quarter more time on every question',()=>R.time*=1.2
 function perks(){R.phase='perk';stop();token++;R.cur=null;R.offer??=shuf(PERK.map((_,i)=>i).filter(i=>opts.timer||!PERK[i][3])).slice(0,3);
   app.innerHTML=`<div class="play">${TOP('home')}${hud()}<div class="center"><h2>Break room. Take one.</h2><div class="grid">${R.offer.map(i=>`<button class="ward" data-a="perk" data-i="${i}"><h3>${PERK[i][0]}</h3><span>${PERK[i][1]}</span></button>`).join('')}</div></div></div>`}
 const WARD_OF=[0,0,1,2,3,4,5,5];
-function blitz(){const c=shuf(SORTS.map((_,i)=>i).filter(i=>R.tp==null||SORTS[i][5].includes(WARD_OF[R.tp])))[0],s=SORTS[c];R.phase='blitz';token++;
+function blitz(){const c=shuf(SORTS.map((_,i)=>i).filter(i=>{const w=SORTS[i][5];return R.path?w.includes('p')&&(R.sy==null||w.includes(100+R.sy)):!w.includes('p')&&(R.tp==null||w.includes(WARD_OF[R.tp]))}))[0],s=SORTS[c];R.phase='blitz';token++;
   R.cur={s:c,items:shuf([...s[3].split('|').map(x=>[x,0]),...s[4].split('|').map(x=>[x,1])]).slice(0,10),i:0,hit:0,pts:0,t:26000,T:26000,ready:false};sfx.rush();drawBlitz()}
 function drawBlitz(){const c=R.cur,s=SORTS[c.s],top=`<div class="play blitz">${hud()}<div class="center">`;
-  if(!c.ready){app.innerHTML=top+`<h2>Adrenaline rush!</h2><p><b>${s[0]}</b><br>Swipe, tap or use the arrow keys. Mistakes show you the right side.</p><div class="bins"><button data-a="ready">${s[1]}</button><button data-a="ready">${s[2]}</button></div><button class="big" data-a="ready">Start sorting</button></div></div>`;scrollTo(0,0);return}
+  if(!c.ready){app.innerHTML=top+`<h2>${R.path?'Sorting rush!':'Adrenaline rush!'}</h2><p><b>${s[0]}</b><br>Swipe, tap or use the arrow keys. Mistakes show you the right side.</p><div class="bins"><button data-a="ready">${s[1]}</button><button data-a="ready">${s[2]}</button></div><button class="big" data-a="ready">Start sorting</button></div></div>`;scrollTo(0,0);return}
   if(c.over){const wr=c.wrong||[];app.innerHTML=top+`<h2>${c.hit} of ${c.items.length} sorted</h2><p class="num" style="font-size:44px">+${c.pts}</p>${wr.length?`<div class="review"><ul>${wr.map(x=>`<li style="background:#fff">${x[0]}: ${s[1+x[1]]}</li>`).join('')}</ul></div>`:'<p>Not one mistake.</p>'}<button class="big" data-a="next">Back to the patient</button></div></div>`;return}
   app.innerHTML=top+`<p class="ask">${s[0]}</p>${opts.timer?'<div class="timer"><i></i></div>':''}<div class="sortcard">${c.items[c.i][0]}</div><div class="bins"><button data-a="sort" data-i="0">${s[1]}</button><button data-a="sort" data-i="1">${s[2]}</button></div><p>${c.i+1} of ${c.items.length}</p></div></div>`;timerPaint();drag()}
 function sort(side){const c=R.cur;if(R.phase!=='blitz'||!c.ready||c.over||c.lock)return;const it=c.items[c.i],ok=it[1]===side;
@@ -257,13 +262,77 @@ function sort(side){const c=R.cur;if(R.phase!=='blitz'||!c.ready||c.over||c.lock
 function blitzEnd(){stop();const c=R.cur;if(c.over)return;c.over=true;save();if(c.hit===c.items.length)sfx.win();drawBlitz()}
 function drag(){const e=$('.sortcard');let x=null;e.onpointerdown=v=>{x=v.clientX;e.setPointerCapture(v.pointerId)};e.onpointermove=v=>{if(x!==null){const d=v.clientX-x;e.style.transform=`translateX(${d}px) rotate(${d/18}deg)`}};e.onpointercancel=()=>{x=null;e.style.transform=''};
   e.onpointerup=v=>{if(x===null)return;const d=v.clientX-x;x=null;Math.abs(d)>60?sort(d>0?1:0):e.style.transform=''}}
-function end(win){stop();token++;R.phase='end';R.cur=null;const rec=R.m==='endless'&&R.score>S.best&&S.best>0,st=win&&R.tp!=null?(R.no<2?3:R.no<4?2:1):0;
-  if(!R.paid){R.paid=true;S.xp+=R.score;if(R.m==='endless')S.best=Math.max(S.best,R.score);if(st)S.stars['t'+R.tp]=Math.max(S.stars['t'+R.tp]||0,st);save();if(win)sfx.win()}
-  const ms=[...new Set(R.miss)],bk=R.tp!=null;
-  app.innerHTML=`<div class="play">${TOP(bk?'back':'home',bk?'Topic':'Home')}<div class="center"><h2>${rec?'New best shift!':win?(bk?TOPICS[R.tp].n:'Weak spots treated'):'Shift over'}</h2>${st?stars(st):''}<p class="num" style="font-size:64px">${R.score.toLocaleString()}</p><p>${R.ok} right, ${R.no} to revisit, longest streak ${R.top}</p><div class="row" style="justify-content:center"><button class="big" data-a="start" data-m="${R.m}">Go again</button><button class="alt" data-a="${bk?'back':'home'}">${bk?'Back to topic':'Home'}</button></div>${ms.length?`<div class="review"><h3>Worth another look</h3><ul>${ms.map(id=>{const q=getQ(id);return `<li>${q[0]}<br><b>${q[1]}</b><br>${q[3]}</li>`}).join('')}</ul></div>`:''}</div></div>`;scrollTo(0,0)}
+function end(win){stop();token++;R.phase='end';R.cur=null;const rec=R.m==='endless'&&R.score>S.best&&S.best>0,st=win&&(R.tp!=null||R.sy!=null)?(R.no<2?3:R.no<4?2:1):0;
+  if(!R.paid){R.paid=true;S.xp+=R.score;if(R.m==='endless')S.best=Math.max(S.best,R.score);if(st)S.stars[R.m]=Math.max(S.stars[R.m]||0,st);save();if(win)sfx.win()}
+  const ms=[...new Set(R.miss)],bk=R.tp!=null||R.sy!=null;
+  app.innerHTML=`<div class="play">${TOP(bk?'back':'home',bk?'Topic':'Home')}<div class="center"><h2>${rec?'New best shift!':win?(bk?(R.sy!=null?SYS[R.sy].n:TOPICS[R.tp].n):'Weak spots treated'):'Shift over'}</h2>${st?stars(st):''}<p class="num" style="font-size:64px">${R.score.toLocaleString()}</p><p>${R.ok} right, ${R.no} to revisit, longest streak ${R.top}</p><div class="row" style="justify-content:center"><button class="big" data-a="start" data-m="${R.m}">Go again</button><button class="alt" data-a="${bk?'back':'home'}">${bk?'Back to topic':'Home'}</button></div>${ms.length?`<div class="review"><h3>Worth another look</h3><ul>${ms.map(id=>{const q=getQ(id);return `<li>${q[0]}<br><b>${q[1]}</b><br>${q[3]}</li>`}).join('')}</ul></div>`:''}</div></div>`;scrollTo(0,0)}
+
+/* ---------- systemic pathology ---------- */
+const metD=s=>inSys(s).filter(k=>S.learn['d:'+k]).length,dxD=s=>inSys(s).filter(k=>S.learn['x:'+k]).length;
+const pctP=s=>{const n=inSys(s).length;return Math.round(100*(metD(s)+dxD(s)+(S.learn['r:'+s]?2:0))/(2*n+2))};
+// open the organ, let the disease grow on it, and fade its slide in beside it
+function reveal(k,label,sub){const d=DIS[k],m=$('#mic');tid++;seen=k;show(k);MI=null;if(m)m.hidden=true;MI={sl:k,a:0,b:1,t0:performance.now()+(calm||P3bad?0:900)};call(`<b>${label||d.n}</b><span>${sub??d.g}</span>`)}
+function calmBody(msg){seen=null;P3?.lesion(null);tid++;unzoom(msg)}
+// the organ first, then each sign it causes on the outside
+async function tourD(k,label,msg,was={},keep){const d=DIS[k],fx=parse(d.f),tk=token;reveal(k,label);const id=tid,st=add({},fx);board(st,was);Z={fx,was,st};if(calm){body(st);return}await wait(4800);if(id!==tid||tk!==token)return;seen=null;let c={...was};
+  for(const e of fx){if(id!==tid||tk!==token)return;const nx={...c,[e.o]:e.v};body(nx,1300);zoom(e.o,c[e.o]||0,e.v);mark(e.o);c=nx;await wait(3000)}
+  if(id!==tid||tk!==token)return;mark();if(keep){show(k);call(`<b>${msg||d.n}</b>`,1)}else unzoom(msg)}
+const pic=(k,lab=true,cap)=>`<figure class="slide"><img src="${slides.url(k,lab)}" width="640" height="640" alt="Drawn microscope slide${lab?` of ${DIS[k].n}: ${slides.labels(k).map(l=>l[0]).join(', ')}`:''}"><figcaption>${cap??(slides.stain(k)||'')}</figcaption></figure>`;
+const signsD=k=>`<ul class="fx">${parse(DIS[k].f).map((e,i)=>`<li><button data-a="look" data-o="${e.o}" data-i="${i}">${arrow(e.v)}<span><b>${says(e)}</b> ${MEAS[e.o][0]} ${reading(e.o,0)} to ${reading(e.o,e.v)}</span><em>Zoom</em></button></li>`).join('')}</ul>`;
+const trayD=(ks,a,done)=>`<div class="tray">${ks.map(k=>`<button class="pill dz ${S.learn[done+k]?'met':''}" data-a="${a}" data-k="${k}">${DIS[k].n}</button>`).join('')}</div>`;
+function pathHome(){const all=Object.keys(DIS),nx=SYS.findIndex((_,s)=>pctP(s)<100),wk=weakIds().length,m=all.filter(k=>S.learn['d:'+k]).length;
+  app.innerHTML=TOP()+`<section class="hero"><div>${CH()}<h1>Rest and Rush</h1><p>Open the organ, watch the disease grow, read the slide, then find it in a patient.</p><div class="row"><button class="big" data-a="sys" data-s="${Math.max(0,nx)}">${m?'Keep learning':'Start learning'}</button><button class="alt" data-a="atlas">Slide atlas</button></div></div><div class="scene">${SCENE()}</div></section>
+<section class="stats"><div><span class="num">${m} of ${all.length}</span>Diseases met</div><div><span class="num">${all.filter(k=>S.learn['x:'+k]).length} of ${all.length}</span>Patients diagnosed</div><div><span class="num">${nx<0?'All done':SYS[nx].n}</span>${nx<0?'Every system explored':'Next system'}</div></section>
+<section class="wards"><h2>Systems</h2><div class="grid">${SYS.map((w,s)=>`<button class="ward" data-a="sys" data-s="${s}"><h3>${w.n}</h3><span>${w.s}</span><span class="meter"><i style="width:${pctP(s)}%"></i></span><span>${pctP(s)}% explored</span></button>`).join('')}</div>
+<h2 style="margin-top:40px">More ways to play</h2><div class="grid"><button class="ward" data-a="atlas"><h3>Slide atlas</h3><span>All ${all.length} slides on one page, for quick revision</span></button><button class="ward" data-a="start" data-m="endless"><h3>Night shift quiz</h3><span>Every system, mixed.${S.best?` Best ${S.best.toLocaleString()}`:''}</span></button>${wk?`<button class="ward" data-a="start" data-m="weak"><h3>Weak spots</h3><span>${wk} question${wk>1?'s':''} to get right this time</span></button>`:''}</div>
+<p class="note">Slides are drawings that show the key features, not photographs. Organ changes are exaggerated so you can see them. Bedside numbers are typical teaching values. Written from general pathology knowledge for exam revision, so check details against your own book.</p><p class="note">Not covered yet: blood and lymph nodes, breast, genital tract, bone, soft tissue and skin.</p><p class="note">Body: MakeHuman (CC0). Organs: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, via <a href="https://github.com/MervinR07/open-anatomy-3d">open-anatomy-3d</a> and A Bússola. Selected, simplified and fitted to this body.</p></section>`;
+  cur={};tid++;MI=null;mount();scrollTo(0,0)}
+function sys(s){at={v:'sys',s};R=null;seen=null;const w=SYS[s],n=inSys(s).length;lab('home','All systems');board({});
+  panel(`<h2>${w.n}</h2><p class="idea">${w.idea}</p><div class="steps">
+<button data-a="dmeet"><h3>Meet the diseases</h3><span>Watch each one grow on the organ</span><em>${metD(s)} of ${n}</em></button>
+<button data-a="read"><h3>Read the slide</h3><span>Name the disease from the microscope</span><em>${S.learn['r:'+s]?'Done':n+' slides'}</em></button>
+<button data-a="ward"><h3>Diagnose the patient</h3><span>History, signs, organ, slide, blood test</span><em>${dxD(s)} of ${n}</em></button>
+<button data-a="start" data-m="s${s}"><h3>Quick quiz</h3><span>Optional, no hearts to lose</span><em>${S.stars['s'+s]?stars(S.stars['s'+s]):'Not tried'}</em></button></div>`)}
+/* meet: how it happens, the slide, the patient */
+let DZ=null;
+function dmeet(){const s=at.s;at={v:'dmeet',s};DZ=null;seen=null;lab('back','System');board({});panel(`<h2>Which disease first?</h2><p>The patient is healthy right now, so everything you see comes from the disease you pick.</p>${trayD(inSys(s),'dz','d:')}`)}
+function dz(k){at={v:'dmeet',s:DIS[k].s};DZ={k,i:0};seen=null;lab('dmeet','All diseases');dstep(0)}
+function dstep(d){const {k}=DZ,x=DIS[k],i=DZ.i=Math.max(0,Math.min(2,DZ.i+d)),s=x.s,pips=`<div class="pips" aria-hidden="true">${[0,1,2].map(j=>`<i class="${j<=i?'on':''}"></i>`).join('')}</div>`,nav=b=>`<div class="row nav">${i?'<button class="alt" data-a="dprev">Back</button>':''}${b}</div>`,head=`<div class="ttl"><h2>${x.n}</h2>${pips}</div>`;
+  if(i===0){body({});board({});reveal(k,x.n,x.g);sfx.down();panel(`${head}<p class="sub">How it happens</p><ol class="chain"><li>${x.c}</li>${x.st.map(t=>`<li>${t}</li>`).join('')}<li>${x.g}</li></ol>${nav('<button class="go" data-a="dnext">Under the microscope</button>')}`)}
+  else if(i===1){body({});board({});reveal(k,x.n,x.g);sfx.up();DZ.h=false;panel(`${head}<p class="sub">Under the microscope</p><p class="say">${x.m}.</p>${pic(k)}<button class="link" data-a="flip">Compare with healthy tissue</button>${nav('<button class="go" data-a="dnext">On the patient</button>')}`)}
+  else{if(!S.learn['d:'+k])sfx.good(3);did('d:'+k);const nx=inSys(s).find(y=>!S.learn['d:'+y]);panel(`${head}<p class="sub">On the patient</p>${signsD(k)}<dl><dt>Test</dt><dd>${x.l}</dd><dt>Fear</dt><dd>${x.x}</dd></dl><p class="win"><b>Tell it apart.</b> ${x.t}</p>${nav(nx?`<button class="go" data-a="dz" data-k="${nx}">Next: ${DIS[nx].n}</button>`:'<button class="go" data-a="read">Now read the slides</button>')}`);tourD(k,x.n,x.n)}
+  focus('.go')}
+/* read the slide */
+let RS=null;
+const four=k=>shuf([k,...shuf(inSys(DIS[k].s).filter(x=>x!==k)).slice(0,3)]);
+function read(){const s=at.s;at={v:'read',s};RS={q:shuf(inSys(s)),i:0,hit:0};readQ()}
+function readQ(){const k=RS.q[RS.i];RS.o=four(k);seen=null;lab('back','System');board({});calmBody();panel(`<p class="kind">Slide ${RS.i+1} of ${RS.q.length}</p><p class="ask">Which disease made this slide?</p>${pic(k,false)}<div class="opts two">${RS.o.map((o,i)=>`<button class="opt" data-a="readpick" data-i="${i}">${DIS[o].n}</button>`).join('')}</div>`)}
+function readpick(o){const k=RS.q[RS.i],ok=o===k,d=DIS[k];if(ok){RS.hit++;sfx.good(RS.hit)}else{sfx.bad();navigator.vibrate?.(60)}P3?.react(ok?1:-1);if(RS.i===RS.q.length-1)did('r:'+d.s);
+  panel(`<p class="kind">Slide ${RS.i+1} of ${RS.q.length}</p><h2>${ok?'Yes. '+d.n:'This one is '+d.n}</h2>${ok?pic(k):`<div class="pair">${pic(k,true,'The slide: '+d.n)}${pic(o,true,'Your pick: '+DIS[o].n)}</div>`}<p class="${ok?'win':'nil'}"><b>Look for:</b> ${d.m}.${ok?'':` ${DIS[o].n} shows this instead: ${low(DIS[o].m)}.`}</p><p class="say">${d.t}</p><div class="row nav"><button class="go" data-a="readnext">${RS.i<RS.q.length-1?'Next slide':'Finish'}</button>${ok?'':`<button class="alt" data-a="organ" data-k="${k}">Show the right organ</button>`}</div>`);
+  focus('.go');reveal(o,ok?d.n:'Your pick: '+DIS[o].n)}
+function readnext(){if(++RS.i<RS.q.length)return readQ();seen=null;lab('back','System');board({});sfx.win();panel(`<h2>${RS.hit} of ${RS.q.length} slides named</h2><p>${RS.hit===RS.q.length?'You can read this system. Try it on patients.':'The ones you missed are the ones worth another look.'}</p><div class="row nav"><button class="go" data-a="ward">Diagnose the patient</button><button class="alt" data-a="read">Another round</button></div>`)}
+/* diagnose */
+let W=null;
+function wardD(k){const s=at.s;at={v:'ward',s};const l=inSys(s);k??=l.find(x=>!S.learn['x:'+x])||l[0];W={k,o:four(k),gone:[],clue:{}};seen=null;lab('back','System',vec(DIS[k].f));wardQ()}
+function wardQ(msg=''){const {k}=W,d=DIS[k],st=vec(d.f),l=inSys(d.s),b=(c,t)=>W.clue[c]?'':`<button class="alt" data-a="clue" data-c="${c}">${t}</button>`;board(st);
+  panel(`<p class="kind">Patient ${l.indexOf(k)+1} of ${l.length}</p><p class="ask">${d.v}</p>${msg}${W.clue.l?`<p class="goal"><b>Test.</b> ${d.l}</p>`:''}${W.clue.m?pic(k,false):''}${W.clue.o?`<p class="goal"><b>Organ.</b> ${d.g}</p>`:''}<div class="row">${b('o','Open the organ')}${b('m','See the slide')}${b('l','Check the test')}</div><p class="sub">What is it?</p><div class="opts two">${W.o.map((o,i)=>`<button class="opt ${W.gone.includes(o)?'dim':''}" data-a="dx" data-i="${i}" ${W.gone.includes(o)?'disabled':''}>${DIS[o].n}</button>`).join('')}</div>`)}
+function clue(c){W.clue[c]=1;wardQ();if(c==='o'||c==='m'){reveal(W.k,'The organ',c==='o'?DIS[W.k].g:'Read the slide, then decide')}else{calmBody()}}
+function dx(o){const {k}=W,d=DIS[k],w=DIS[o],l=inSys(d.s),st=vec(d.f);
+  if(o!==k){W.gone.push(o);sfx.bad();navigator.vibrate?.(60);P3?.react(-1);wardQ(`<p class="nil"><b>Not ${low(w.n)}.</b> You would expect: ${low(w.l)}. ${w.t}</p>`);board(vec(w.f),st);reveal(o,'If it were '+low(w.n));const id=tid;if(!calm)wait(6500).then(()=>{if(id===tid&&W?.k===k){calmBody('Back to this patient');body(st);board(st)}});return}
+  sfx.win();navigator.vibrate?.([20,40,20]);P3?.react(1);did('x:'+k);const nx=l.find(x=>!S.learn['x:'+x]);
+  panel(`<p class="kind">Diagnosis</p><h2>${d.n}</h2><p class="win"><b>What gave it away.</b> ${d.t}</p>${pic(k)}<dl><dt>Cause</dt><dd>${d.c}</dd><dt>Organ</dt><dd>${d.g}</dd><dt>Test</dt><dd>${d.l}</dd><dt>Fear</dt><dd>${d.x}</dd></dl>${signsD(k)}<details class="alts" open><summary>Why not the others</summary><ul class="alts">${W.o.filter(x=>x!==k).map(x=>`<li><button class="link" data-a="organ" data-k="${x}">${DIS[x].n}</button> ${DIS[x].t}</li>`).join('')}</ul></details><div class="row nav"><button class="go" data-a="${nx?'dxnext':'back'}">${nx?'Next patient':'Back to system'}</button></div>`);focus('.go');
+  tourD(k,d.n,d.n,st,true)}
+/* quiz: every option is a disease, so the organ takes on whatever was picked */
+function answerP(id,q,v,st,ok){const k=id.split('_')[1],o=pathOpt(q,id,v)||k,w=DIS[o];P3?.react(ok?1:-1);board(vec(w.f),st);body(st);if(o===k&&ok)return tourD(k,w.n,w.n,{},true);reveal(o,o===k?w.n:'You picked '+low(w.n))}
+const othersP=(id,q)=>`<details class="alts" open><summary>Why not the others</summary><ul class="alts">${q[5].slice(1).map(k=>`<li><button class="link" data-a="organ" data-k="${k}">${DIS[k].n}</button> ${id.endsWith('_v')?DIS[k].t:q[2].split('|')[q[5].indexOf(k)-1]}</li>`).join('')}</ul></details>`;
+/* atlas */
+function atlas(){at={v:'atlas'};R=null;seen=null;stop();token++;app.innerHTML=TOP('home')+`<div class="shelf"><h2>Slide atlas</h2><p>Tap a slide to watch that disease on the body.</p>${SYS.map((w,s)=>`<section><h3>${w.n}</h3><div class="grid at">${inSys(s).map(k=>`<button class="ward sl" data-a="dz" data-k="${k}"><canvas width="640" height="640" data-sl="${k}" aria-hidden="true"></canvas><b>${DIS[k].n}</b><span>${DIS[k].m}</span></button>`).join('')}</div></section>`).join('')}</div>`;scrollTo(0,0);
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);e.target.getContext('2d').drawImage(slides.get(e.target.dataset.sl),0,0)}}),{rootMargin:'200px'});document.querySelectorAll('[data-sl]').forEach(c=>io.observe(c))}
+const pathAct={chap(b){opts.ch=b.dataset.c;store();home()},sys:b=>sys(+b.dataset.s),dmeet,dz:b=>dz(b.dataset.k),dnext:()=>dstep(1),dprev:()=>dstep(-1),read,readnext,readpick:b=>readpick(RS.o[b.dataset.i]),ward:()=>wardD(),dxnext:()=>wardD(),dx:b=>dx(W.o[b.dataset.i]),clue:b=>clue(b.dataset.c),atlas,organ(b){reveal(b.dataset.k);if(innerWidth<=760)scrollTo({top:0,behavior:calm?'auto':'smooth'})},
+  flip(b){DZ.h=!DZ.h;const i=$('.slide img');i.src=slides.url(DZ.h?'-'+DZ.k:DZ.k,!DZ.h);i.alt=DZ.h?'Healthy tissue':DIS[DZ.k].n;b.textContent=DZ.h?'Back to the disease':'Compare with healthy tissue'}};
 
 /* ---------- input ---------- */
-const act={replay(){const c=R.cur,q=getQ(c.id);answer(c.id,q,q[1],signs(),true);if(innerWidth<=760)scrollTo({top:0,behavior:calm?'auto':'smooth'})},look(b){tid++;if(!Z)return;const e=Z.fx[+b.dataset.i]??Z.fx.find(x=>x.o===b.dataset.o),o=b.dataset.o,a=Z.was[o]||0,z=Z.st[o]||0;const open=b.classList.contains('on');mark(open?'':o);if(open)return unzoom();body(Z.was,1);body(Z.st,1500);zoom(o,a,z);if(innerWidth<=760)scrollTo({top:0,behavior:calm?'auto':'smooth'})},home,shelf,free,meet,predict,studies,nextguess,topic:b=>topic(+b.dataset.t),back(){R=null;topic(at.t)},give:b=>give(b.dataset.n),open(b){at={v:'meet',t:AG[b.dataset.n][0]};give(b.dataset.n)},
+const act={replay(){const c=R.cur,q=getQ(c.id);c.id.startsWith('p_')?answerP(c.id,q,q[1],signs(),true):answer(c.id,q,q[1],signs(),true);if(innerWidth<=760)scrollTo({top:0,behavior:calm?'auto':'smooth'})},look(b){tid++;if(!Z)return;const e=Z.fx[+b.dataset.i]??Z.fx.find(x=>x.o===b.dataset.o),o=b.dataset.o,a=Z.was[o]||0,z=Z.st[o]||0;const open=b.classList.contains('on');seen=null;mark(open?'':o);if(open)return unzoom();body(Z.was,1);body(Z.st,1500);zoom(o,a,z);if(innerWidth<=760)scrollTo({top:0,behavior:calm?'auto':'smooth'})},home,shelf,free,meet,predict,studies,nextguess,topic:b=>topic(+b.dataset.t),back(){R=null;at.s!==undefined?sys(at.s):topic(at.t)},...pathAct,give:b=>give(b.dataset.n),open(b){at={v:'meet',t:AG[b.dataset.n][0]};give(b.dataset.n)},
   nextfx:()=>step(1),prev:()=>step(-1),allfx:()=>step(99),guess:b=>guess(+b.dataset.s),rescue:()=>rescue(),treat:b=>treat(b.dataset.n),hint(){H.hint=true;patient()},
   wash(){H.next=null;patient()},more(){Object.assign(H,H.next,{next:null});patient()},nextcase:()=>rescue(H.i+1),again:()=>rescue(H.i),
   study:b=>study(+b.dataset.i),kpick:b=>kpick(K.o[b.dataset.i]),knext(){K.s++;K.o=null;K.gone=[];kstep()},
@@ -281,7 +350,7 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/SELECT/.test(
 
 // a republish reloads open pages: return to the same screen
 function boot(d){const a=d?.at;if(d?.R&&d.R.phase!=='end'&&a){R=d.R;at=a;if(R.cur)R.cur.lock=false;({case:()=>draw(true),blitz:drawBlitz,perk:perks,bossIntro})[R.phase]?.();if((R.phase==='case'&&R.cur.pick===null)||(R.phase==='blitz'&&R.cur.ready&&!R.cur.over))tick();return}
-  if(a?.v==='free'){F=d.F||F;return free()}if(a?.v==='shelf')return shelf();if(a?.v==='study')return study(a.i);if(a?.v==='studies')return studies();if(a?.t!==undefined&&a.v!=='home'){at=a;if(a.v==='rescue')return rescue(d.hi);return topic(a.t)}home()}
+  if(a?.v==='free'){F=d.F||F;return free()}if(a?.v==='shelf')return shelf();if(a?.v==='study')return study(a.i);if(a?.v==='studies')return studies();if(a?.s!==undefined)return sys(a.s);if(a?.v==='atlas')return atlas();if(a?.t!==undefined&&a.v!=='home'){at=a;if(a.v==='rescue')return rescue(d.hi);return topic(a.t)}home()}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({R,at,F,hi:H?.i}));
 hot?.ready?hot.ready(d=>boot(d)):boot(hot?.data);
 }
