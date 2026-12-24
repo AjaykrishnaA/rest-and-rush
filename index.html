@@ -2,16 +2,24 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Rest and Rush</title>
 <meta name="claude:search" content="Rest and Rush is an original learning game about autonomic pharmacology. You give drugs to a realistic 3D patient and the camera flies into the eye, heart, bronchi, bowel, bladder or brain to show what each choice does, with microscope and monitor views and bedside numbers. Eight topics have drugs to meet, effects to predict and patients to treat, plus case studies, a free lab, drug cards and a quiz. White and deep teal clinical look; a medical student simulator and revision trainer.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,750&family=Figtree:wght@500;700;800&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rest &amp; Rush">
+<meta name="theme-color" content="#16242a">
 <style>
+@font-face{font-family:Archivo;src:url(vendor/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:Figtree;src:url(vendor/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#0f1719);--wall2:#223338;--ink:light-dark(#14211f,#eef4f3);--card:light-dark(#f1ece8,#1d2a2d);--soft:light-dark(#fbe3de,#33262a);
 --rush:light-dark(#b8261f,#ff8176);--rest:light-dark(#0c5a66,#6fd0dc);--on:light-dark(#fff,#0c1416);--sun:#ffd23f;--floor:#1a272b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}#app{min-height:100%;display:flex;flex-direction:column}#app>*{flex:none}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,.num{font-family:Archivo,Figtree,sans-serif;font-weight:750;font-stretch:112%;line-height:1.05;margin:0;text-wrap:balance}
 h1{font-size:clamp(44px,9vw,76px)}h2{font-size:32px}h3{font-size:21px}p{margin:0}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
@@ -49,7 +57,7 @@ claude-header .alt{padding:8px 13px;font-size:14px}
 .steps{display:grid;gap:10px}.steps button{background:var(--card);border-radius:18px;padding:14px 18px;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center}.steps button:hover,.pill:hover{background:var(--soft)}.steps span{font-size:15px}.steps em{grid-row:1/3;grid-column:2;font-style:normal;font-weight:800;color:var(--rest)}.steps .stars svg{width:18px;height:18px}
 .idea{font-size:18px;font-weight:700}
 .tray{display:flex;flex-wrap:wrap;gap:9px}.pill{background:var(--card);border-radius:14px;padding:8px 15px 8px 10px;font-weight:700;display:flex;gap:9px;align-items:center;box-shadow:0 3px 0 color-mix(in srgb,var(--ink),transparent 80%)}.pill:disabled{opacity:.6}.sw{width:26px;height:16px;border-radius:9px;background:var(--rush);box-shadow:inset -10px 0 0 -2px #fff}.met .sw{background:var(--rest);box-shadow:inset 10px 0 0 -2px #fff}
-.ttl{display:flex;gap:12px;align-items:center;justify-content:space-between}.nav{position:sticky;bottom:0;background:var(--bg);padding:10px 0 12px;z-index:2}@media(min-width:761px){.stage .left{position:sticky;top:0;align-self:start;height:calc(100dvh - 60px);min-height:480px}}.pips{display:flex;gap:4px;flex:none}.pips i{width:9px;height:9px;border-radius:9px;background:color-mix(in srgb,var(--ink),transparent 78%)}.pips .on{background:var(--rush)}
+.ttl{display:flex;gap:12px;align-items:center;justify-content:space-between}.nav{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(12px + env(safe-area-inset-bottom));z-index:2}@media(min-width:761px){.stage .left{position:sticky;top:env(safe-area-inset-top);align-self:start;height:calc(100dvh - 60px - env(safe-area-inset-top));min-height:480px}}.pips{display:flex;gap:4px;flex:none}.pips i{width:9px;height:9px;border-radius:9px;background:color-mix(in srgb,var(--ink),transparent 78%)}.pips .on{background:var(--rush)}
 .sub{font-weight:800;color:var(--rush)}.say{font-size:17px}.syn{display:block;width:100%;max-width:520px;border-radius:16px}.syn .t{font:700 13px Figtree,sans-serif;fill:#fff}
 .key{font-size:14px;font-weight:700;margin-top:-6px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 6px 0 0}.key i+i,.key i:nth-of-type(2){margin-left:14px;border-radius:9px}
 .in{animation:in .8s backwards cubic-bezier(.3,.7,.3,1)}.tx{opacity:0}.tx.bounce{animation:bounce 1.8s infinite}.tx.pile{animation:pile 2.6s infinite}.tx.flow{animation:flow 1.8s infinite}.wave{animation:wave 1.1s infinite}
@@ -109,7 +117,7 @@ button.drug{text-align:left}.drug .nm{font:750 21px/1.05 Archivo,Figtree,sans-se
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <main id="app"></main>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script src="data.js"></script>
 <script src="body.js"></script>
 <script src="why.js"></script>
@@ -117,4 +125,8 @@ button.drug{text-align:left}.drug .nm{font:750 21px/1.05 Archivo,Figtree,sans-se
 <script src="micro.js"></script>
 <script src="game.js"></script>
 <script type="module">import("./patient.js").then(m=>startPatient(m.makePatient)).catch(e=>{console.warn(e);patientFailed()})</script>
+<script>
+// Installed or on the web: keep a copy on the device so it opens offline. Not used inside Claude, which serves the page itself.
+if(!window.claude&&'serviceWorker'in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));navigator.storage?.persist?.().catch(()=>{})});
+</script>
 </body></html>
